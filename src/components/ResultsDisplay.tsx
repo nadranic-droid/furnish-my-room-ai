@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Download, Heart, Grid3X3, Share2 } from "lucide-react";
+import { ArrowLeft, Download, Heart, Grid3X3, Share2, Settings2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import ExportDialog from "./ExportDialog";
 
 interface ResultsDisplayProps {
   originalImage: string;
@@ -22,6 +23,7 @@ export default function ResultsDisplay({
   const [isDragging, setIsDragging] = useState(false);
   const [isFavorited, setIsFavorited] = useState(false);
   const [shareLink, setShareLink] = useState<string | null>(null);
+  const [showExportDialog, setShowExportDialog] = useState(false);
   const { toast } = useToast();
   const { user, session } = useAuth();
 
@@ -54,6 +56,27 @@ export default function ResultsDisplay({
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!isDragging) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
+    const percentage = (x / rect.width) * 100;
+    setSliderPosition(percentage);
+  };
+
+  // Touch event handlers for mobile support
+  const handleTouchStart = () => setIsDragging(true);
+  const handleTouchEnd = () => setIsDragging(false);
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!isDragging) return;
+    const touch = e.touches[0];
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = Math.max(0, Math.min(touch.clientX - rect.left, rect.width));
+    const percentage = (x / rect.width) * 100;
+    setSliderPosition(percentage);
+  };
+
+  // Handle click/tap to set position directly
+  const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
     const percentage = (x / rect.width) * 100;
@@ -286,11 +309,15 @@ export default function ResultsDisplay({
 
       {/* Before/After Slider */}
       <div
-        className="relative w-full aspect-video rounded-xl overflow-hidden shadow-large mb-8 select-none border border-border bg-card"
+        className="relative w-full aspect-video rounded-xl overflow-hidden shadow-large mb-8 select-none border border-border bg-card cursor-ew-resize touch-none"
         onMouseMove={handleMouseMove}
         onMouseDown={handleMouseDown}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onClick={handleClick}
       >
         {/* After Image (Generated) */}
         <img
@@ -417,13 +444,22 @@ export default function ResultsDisplay({
           <Button
             variant="outline"
             size="lg"
-            onClick={() => handleDownload('webp')}
+            onClick={() => setShowExportDialog(true)}
             className="px-6"
           >
-            WebP
+            <Settings2 className="w-5 h-5 mr-2" />
+            More
           </Button>
         </div>
       </div>
+
+      {/* Export Dialog */}
+      <ExportDialog
+        open={showExportDialog}
+        onOpenChange={setShowExportDialog}
+        imageUrl={generatedImage}
+        fileName="roomreimagine-design"
+      />
     </div>
   );
 }
